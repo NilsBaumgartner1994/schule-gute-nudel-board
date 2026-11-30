@@ -864,7 +864,8 @@ button {
   100% { transform: scale(1); }
 }
 .tree {
-  width: 54px;
+  height: auto;
+  width: 64px;
   flex: none;
 }
 .rad-winner-text {

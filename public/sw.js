@@ -2,7 +2,7 @@
 // Strategie "erst Netz, dann Speicher": Ist Internet da, kommt immer die neueste
 // Version (und der Speicher wird aufgefrischt). Ohne Internet oder bei sehr
 // langsamem Netz kommt die gespeicherte Version. So braucht es keinen Build-Schritt.
-const CACHE = 'gnb-v7';
+const CACHE = 'gnb-v8';
 const NET_TIMEOUT = 3000;
 
 const FILES = [
@@ -16,6 +16,7 @@ const FILES = [
   'fonts/abeezee-regular.woff',
   'fonts/abeezee-italic.woff',
   'manifest.webmanifest',
+  'img/rentier.png',
   'icons/icon.svg',
   'icons/icon-180.png',
   'icons/icon-512.png',
