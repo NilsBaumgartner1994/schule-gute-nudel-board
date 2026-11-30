@@ -20,7 +20,7 @@ const EXAMPLE = [
 
 function defaultSettings() {
   return {
-    mode: 'star', // 'star' oder 'ampel'
+    mode: 'star', // 'star', 'ampel' oder 'rad' (Glücksrad)
     animations: !matchMedia('(prefers-reduced-motion: reduce)').matches,
     shape: 'star',
     sidebarOpen: true,
@@ -33,6 +33,7 @@ function defaultState() {
     current: EXAMPLE[0].name,
     star: {}, // Gruppenname -> Namen im Stern
     ampel: {}, // Gruppenname -> { Name: 'yellow' | 'orange' | 'red' } (fehlt = grün)
+    rad: {}, // Gruppenname -> Namen, die beim Glücksrad schon gezogen wurden
     settings: defaultSettings(),
   };
 }
@@ -43,6 +44,7 @@ function applyState(s) {
   state.current = s.current ?? null;
   state.star = s.star && typeof s.star === 'object' ? s.star : {};
   state.ampel = s.ampel && typeof s.ampel === 'object' ? s.ampel : {};
+  state.rad = s.rad && typeof s.rad === 'object' ? s.rad : {};
   state.settings = { ...defaultSettings(), ...(s.settings || {}) };
   if (!state.groups.some((g) => g.name === state.current)) state.current = state.groups[0]?.name ?? null;
 }
@@ -106,6 +108,21 @@ const el = {
   ampelBoxes: $('ampelBoxes'),
   ampelResetBtn: $('ampelResetBtn'),
   menuClear: $('menuClear'),
+  rad: $('rad'),
+  radTabs: $('radTabs'),
+  snow: $('snow'),
+  wheelWrap: $('wheelWrap'),
+  wheelRotor: $('wheelRotor'),
+  wheelSvg: $('wheelSvg'),
+  wheelFrame: $('wheelFrame'),
+  radWinner: $('radWinner'),
+  radWinnerLabel: $('radWinnerLabel'),
+  radWinnerName: $('radWinnerName'),
+  spinBtn: $('spinBtn'),
+  radCount: $('radCount'),
+  radDrawn: $('radDrawn'),
+  radDrawnHint: $('radDrawnHint'),
+  radResetBtn: $('radResetBtn'),
 };
 
 // ---------- Hilfsfunktionen ----------
@@ -120,6 +137,7 @@ const starNames = () => {
 };
 const animationsOn = () => state.settings.animations;
 const isAmpel = () => state.settings.mode === 'ampel';
+const isRad = () => state.settings.mode === 'rad';
 
 let toastTimer;
 function toast(msg) {
@@ -182,9 +200,10 @@ function renderTabs() {
       b.addEventListener('click', () => selectGroup(g.name));
       return b;
     });
-  // Die Gruppen-Knöpfe stehen je nach Ansicht rechts (Stern) oder oben (Ampel)
-  el.groupTabs.replaceChildren(...(isAmpel() ? [] : tabs()));
+  // Die Gruppen-Knöpfe stehen je nach Ansicht rechts (Stern) oder oben (Ampel, Glücksrad)
+  el.groupTabs.replaceChildren(...(isAmpel() || isRad() ? [] : tabs()));
   el.ampelTabs.replaceChildren(...(isAmpel() ? tabs() : []));
+  el.radTabs.replaceChildren(...(isRad() ? tabs() : []));
   const g = currentGroup();
   el.groupTitle.textContent = g ? g.name : '';
 }
@@ -264,12 +283,15 @@ function renderStar({ arriving } = {}) {
 
 function renderMode() {
   const ampel = isAmpel();
+  const rad = isRad();
   document.body.classList.toggle('mode-ampel', ampel);
+  document.body.classList.toggle('mode-rad', rad);
   el.ampel.hidden = !ampel;
+  el.rad.hidden = !rad;
   for (const b of el.menu.querySelectorAll('[data-mode]')) {
     b.setAttribute('aria-pressed', String(b.dataset.mode === state.settings.mode));
   }
-  el.menuClear.textContent = ampel ? 'Alle auf Grün' : 'Stern leeren';
+  el.menuClear.textContent = ampel ? 'Alle auf Grün' : rad ? 'Alle wieder aufs Rad' : 'Stern leeren';
 }
 
 function renderAll() {
@@ -279,6 +301,7 @@ function renderAll() {
   renderList();
   renderStar();
   renderAmpel();
+  renderRad();
   el.animToggle.checked = animationsOn();
   document.documentElement.classList.toggle('no-anim', !animationsOn());
   applySidebar();
@@ -289,20 +312,23 @@ function renderAll() {
 function selectGroup(name) {
   state.current = name;
   ampelSelected = null;
+  radWinner = null;
   saveState();
   renderTabs();
   renderList();
   renderStar();
   renderAmpel();
+  renderRad();
 }
 
 function setMode(mode) {
-  state.settings.mode = mode === 'ampel' ? 'ampel' : 'star';
+  state.settings.mode = ['ampel', 'rad'].includes(mode) ? mode : 'star';
   ampelSelected = null;
   saveState();
   renderMode();
   renderTabs();
   renderAmpel();
+  renderRad();
   renderStar();
 }
 
@@ -511,6 +537,332 @@ function resetAmpel() {
   renderAmpel();
 }
 
+// ---------- Glücksrad ----------
+//
+// Alle Kinder der Gruppe stehen auf dem Rad. Nach dem Drehen wird ein Kind
+// gezogen und verschwindet vom Rad, bis alle einmal dran waren.
+
+const WHEEL_COLORS = [
+  { fill: '#c62828', ink: '#ffffff' }, // Rot
+  { fill: '#2e7d32', ink: '#ffffff' }, // Tannengrün
+  { fill: '#f6c343', ink: '#5a3b00' }, // Gold
+];
+const WHEEL_EXTRA = { fill: '#fdf3dc', ink: '#5a3b00' }; // falls sonst zwei gleiche Farben nebeneinander lägen
+const WHEEL_R = 91;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+let radRotation = 0; // aktuelle Drehung des Rads in Grad
+let radSpinning = false;
+let radWinner = null; // zuletzt gezogenes Kind (nur Anzeige)
+let radTimer = null;
+
+function radDrawn() {
+  const g = currentGroup();
+  if (!g) return [];
+  const list = state.rad[g.name] || [];
+  return list.filter((n, i) => g.kids.includes(n) && list.indexOf(n) === i);
+}
+
+function radLeft() {
+  const g = currentGroup();
+  const drawn = new Set(radDrawn());
+  return (g ? g.kids : []).filter((n) => !drawn.has(n));
+}
+
+function randomBelow(n) {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] % n;
+}
+
+function svg(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+/** Punkt auf dem Kreis; 0 Grad = oben, im Uhrzeigersinn */
+const onCircle = (deg, r) => {
+  const a = (deg * Math.PI) / 180;
+  return [r * Math.sin(a), -r * Math.cos(a)];
+};
+
+const fmt = (n) => n.toFixed(2);
+
+function starPath(cx, cy, outer, inner) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const [x, y] = onCircle(i * 36, i % 2 ? inner : outer);
+    pts.push(`${fmt(cx + x)} ${fmt(cy + y)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+
+/** Rahmen, Lichterkette, Zeiger und Stern in der Mitte (drehen sich nicht mit) */
+function drawWheelFrame() {
+  const f = el.wheelFrame;
+  f.replaceChildren(svg('circle', { r: WHEEL_R + 3, fill: 'none', stroke: '#b8860b', 'stroke-width': 6 }));
+  const bulbs = svg('g', { class: 'bulbs' });
+  const colors = ['#ffd54f', '#ef5350', '#66bb6a', '#4fc3f7'];
+  for (let i = 0; i < 24; i++) {
+    const [x, y] = onCircle(i * 15 + 7.5, WHEEL_R + 3);
+    bulbs.append(svg('circle', { cx: fmt(x), cy: fmt(y), r: 2.6, fill: colors[i % 4], class: `bulb b${i % 2}` }));
+  }
+  f.append(bulbs);
+  // Zeiger oben
+  f.append(
+    svg('path', {
+      d: `M-11 ${-WHEEL_R - 14} L11 ${-WHEEL_R - 14} L0 ${-WHEEL_R + 12} Z`,
+      fill: '#c62828',
+      stroke: '#ffffff',
+      'stroke-width': 2.5,
+      'stroke-linejoin': 'round',
+      class: 'pointer',
+    }),
+  );
+  // Mitte mit goldenem Stern
+  f.append(svg('circle', { r: 17, fill: '#ffffff', stroke: '#b8860b', 'stroke-width': 3 }));
+  f.append(svg('path', { d: starPath(0, 1, 13, 5.5), fill: '#f6c343', stroke: '#e0a100', 'stroke-width': 1 }));
+}
+
+function wheelColor(i, n) {
+  if (n > 1 && i === n - 1 && i % 3 === 0) return WHEEL_EXTRA;
+  return WHEEL_COLORS[i % 3];
+}
+
+/** Zeichnet die Felder des Rads mit den Namen */
+function drawWheel(names) {
+  const n = names.length;
+  const root = svg('g');
+  if (!n) {
+    radRotation = 0;
+    setRotation(0, false);
+    root.append(svg('circle', { r: WHEEL_R, fill: '#fdf3dc' }));
+    const t = svg('text', { class: 'wheel-empty', x: 0, y: -40, 'text-anchor': 'middle' });
+    t.textContent = 'Alle waren dran!';
+    root.append(t);
+    el.wheelSvg.replaceChildren(root);
+    return;
+  }
+  const seg = 360 / n;
+  // Eine Schriftgröße für alle Namen: der längste muss passen
+  const inner = 22;
+  const outer = WHEEL_R - 8;
+  const longest = Math.max(...names.map((x) => measure(x)));
+  const chord = n >= 3 ? 2 * 52 * Math.sin(Math.PI / n) * 0.85 : 30;
+  const font = Math.max(3, Math.min(16, (outer - inner) / longest, chord));
+  names.forEach((name, i) => {
+    const c = wheelColor(i, n);
+    const a0 = i * seg;
+    const a1 = (i + 1) * seg;
+    const part = svg('g', { class: 'wheel-seg', 'data-name': name });
+    if (n === 1) {
+      part.append(svg('circle', { r: WHEEL_R, fill: c.fill }));
+    } else {
+      const [x0, y0] = onCircle(a0, WHEEL_R);
+      const [x1, y1] = onCircle(a1, WHEEL_R);
+      part.append(
+        svg('path', {
+          d: `M0 0L${fmt(x0)} ${fmt(y0)}A${WHEEL_R} ${WHEEL_R} 0 ${seg > 180 ? 1 : 0} 1 ${fmt(x1)} ${fmt(y1)}Z`,
+          fill: c.fill,
+          stroke: '#ffffff',
+          'stroke-width': 0.8,
+        }),
+      );
+    }
+    const mid = n === 1 ? 0 : a0 + seg / 2;
+    // Namen auf der linken Hälfte drehen, damit sie nicht auf dem Kopf stehen
+    const left = mid > 180;
+    const t = svg('text', {
+      x: left ? -outer : outer,
+      y: 0,
+      transform: `rotate(${fmt(left ? mid + 90 : mid - 90)})`,
+      'text-anchor': left ? 'start' : 'end',
+      'dominant-baseline': 'central',
+      fill: c.ink,
+      'font-size': fmt(font),
+      class: 'wheel-name',
+    });
+    t.textContent = name;
+    part.append(t);
+    root.append(part);
+  });
+  el.wheelSvg.replaceChildren(root);
+}
+
+function setRotation(deg, animate) {
+  el.wheelRotor.style.transition = animate ? '' : 'none';
+  el.wheelRotor.style.transform = `rotate(${fmt(deg)}deg)`;
+}
+
+function renderRadPanel() {
+  const g = currentGroup();
+  const left = radLeft();
+  const drawn = radDrawn();
+  el.spinBtn.disabled = radSpinning || !left.length;
+  el.spinBtn.textContent = radSpinning ? 'Das Rad dreht sich …' : 'Drehen';
+  el.wheelWrap.classList.toggle('spinning', radSpinning);
+  el.wheelWrap.classList.toggle('can-spin', !radSpinning && left.length > 0);
+
+  if (radWinner) {
+    el.radWinnerLabel.textContent = 'Heute öffnet das Türchen:';
+    el.radWinnerName.textContent = radWinner;
+    el.radWinnerName.hidden = false;
+  } else {
+    el.radWinnerLabel.textContent = !g?.kids.length
+      ? 'Noch keine Kinder da. Im Menü auf „Gruppen bearbeiten“ tippen.'
+      : left.length
+        ? 'Wer öffnet heute das Türchen?'
+        : 'Alle Kinder waren schon dran!';
+    el.radWinnerName.textContent = '';
+    el.radWinnerName.hidden = true;
+  }
+  el.radWinner.classList.toggle('has-winner', !!radWinner);
+
+  el.radCount.textContent = !g?.kids.length
+    ? ''
+    : !left.length
+      ? 'Alle Kinder waren dran!'
+      : left.length === 1
+        ? 'Noch 1 Kind auf dem Rad'
+        : `Noch ${left.length} Kinder auf dem Rad`;
+
+  el.radDrawn.replaceChildren(
+    ...drawn.map((name, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rad-chip';
+      b.dataset.name = name;
+      b.title = `${name} zurück aufs Rad legen`;
+      b.innerHTML = '<span class="rad-chip-nr"></span><span class="rad-chip-name"></span>';
+      b.firstChild.textContent = `${i + 1}.`;
+      b.lastChild.textContent = name;
+      b.disabled = radSpinning;
+      b.addEventListener('click', () => putBackOnWheel(name));
+      return b;
+    }),
+  );
+  el.radDrawnHint.hidden = !drawn.length;
+  el.radResetBtn.disabled = radSpinning || !drawn.length;
+}
+
+function renderRad() {
+  if (!isRad()) {
+    el.wheelSvg.replaceChildren();
+    return;
+  }
+  if (!el.wheelFrame.firstChild) drawWheelFrame();
+  if (!el.snow.firstChild) makeSnow();
+  if (!radSpinning) {
+    clearTimeout(radTimer);
+    radRotation %= 360;
+    setRotation(radRotation, false);
+    drawWheel(radLeft());
+  }
+  renderRadPanel();
+}
+
+function spinWheel() {
+  if (radSpinning || !isRad()) return;
+  const g = currentGroup();
+  const names = radLeft();
+  if (!g || !names.length) return;
+  clearTimeout(radTimer);
+  // Das Rad zeigt evtl. noch das zuletzt gezogene Kind: erst neu zeichnen
+  drawWheel(names);
+  const n = names.length;
+  const idx = randomBelow(n);
+  const seg = 360 / n;
+  // Stelle im Feld des Kindes, die am Ende unter dem Zeiger stehen soll (nicht genau am Rand)
+  const target = idx * seg + seg * (0.15 + (randomBelow(1000) / 1000) * 0.7);
+  const anim = animationsOn();
+  const base = radRotation + (anim ? 360 * 6 : 0);
+  const end = base + ((((-target - base) % 360) + 360) % 360);
+  radWinner = null;
+  radSpinning = true;
+  renderRadPanel();
+  radRotation = end;
+  const winner = names[idx];
+  if (anim) {
+    // erst ohne Übergang auf die alte Stellung, dann losdrehen
+    void el.wheelRotor.offsetWidth;
+    setRotation(end, true);
+    radTimer = setTimeout(() => finishSpin(g.name, winner), 5700);
+  } else {
+    setRotation(end, false);
+    finishSpin(g.name, winner);
+  }
+}
+
+function finishSpin(groupName, name) {
+  radSpinning = false;
+  const g = currentGroup();
+  if (!g || g.name !== groupName) {
+    renderRad();
+    return;
+  }
+  state.rad[g.name] = [...radDrawn(), name];
+  radWinner = name;
+  saveState();
+  renderRadPanel();
+  const anim = animationsOn();
+  if (anim) {
+    // Gewinnerfeld hervorheben, kurz feiern, dann verschwindet es vom Rad
+    for (const part of el.wheelSvg.querySelectorAll('.wheel-seg')) {
+      part.classList.toggle(part.dataset.name === name ? 'win' : 'lose', true);
+    }
+    const r = el.wheelWrap.getBoundingClientRect();
+    sparkle(r.left + r.width / 2, r.top + r.height * 0.12);
+    const w = el.radWinnerName.getBoundingClientRect();
+    if (w.width) sparkle(w.left + w.width / 2, w.top + w.height / 2);
+    el.radWinner.classList.remove('pop');
+    void el.radWinner.offsetWidth;
+    el.radWinner.classList.add('pop');
+    radTimer = setTimeout(() => {
+      if (isRad() && !radSpinning) drawWheel(radLeft());
+    }, 2500);
+  } else {
+    drawWheel(radLeft());
+  }
+}
+
+function putBackOnWheel(name) {
+  const g = currentGroup();
+  if (!g || radSpinning) return;
+  state.rad[g.name] = radDrawn().filter((n) => n !== name);
+  if (radWinner === name) radWinner = null;
+  saveState();
+  renderRad();
+  toast(`${name} ist wieder auf dem Rad`);
+}
+
+function resetRad() {
+  const g = currentGroup();
+  if (!g || radSpinning || !radDrawn().length) return;
+  if (!confirm('Alle Kinder wieder aufs Rad legen? Die Liste „Schon dran gewesen“ wird dann geleert.')) return;
+  state.rad[g.name] = [];
+  radWinner = null;
+  saveState();
+  renderRad();
+}
+
+function makeSnow() {
+  const flakes = [];
+  for (let i = 0; i < 18; i++) {
+    const s = document.createElement('span');
+    s.textContent = i % 3 ? '❄' : '✻';
+    s.style.left = `${(i * 37) % 100}%`;
+    s.style.fontSize = `${14 + ((i * 7) % 16)}px`;
+    s.style.animationDuration = `${9 + ((i * 5) % 8)}s`;
+    s.style.animationDelay = `${-((i * 3.7) % 14)}s`;
+    flakes.push(s);
+  }
+  el.snow.replaceChildren(...flakes);
+}
+
+el.spinBtn.addEventListener('click', spinWheel);
+el.wheelWrap.addEventListener('click', spinWheel);
+el.radResetBtn.addEventListener('click', resetRad);
+
 // ---------- Animationen ----------
 
 const inFlight = new Set();
@@ -631,7 +983,7 @@ el.menu.addEventListener('click', (e) => {
   closeMenu();
   if (action === 'edit') openEditor();
   if (action === 'share') openShare();
-  if (action === 'clear') (isAmpel() ? resetAmpel : clearStar)();
+  if (action === 'clear') (isAmpel() ? resetAmpel : isRad() ? resetRad : clearStar)();
 });
 el.animToggle.addEventListener('change', () => {
   state.settings.animations = el.animToggle.checked;
@@ -744,22 +1096,26 @@ function commitDraft() {
   // Sternzustand bei Umbenennung mitnehmen
   const star = {};
   const ampel = {};
+  const rad = {};
   draft.forEach((g, i) => {
     const newName = groups[i].name;
     if (g.orig && state.star[g.orig]) star[newName] = state.star[g.orig];
     if (g.orig && state.ampel[g.orig]) ampel[newName] = state.ampel[g.orig];
+    if (g.orig && state.rad[g.orig]) rad[newName] = state.rad[g.orig];
     g.orig = newName;
   });
   const currentIdx = draftIndex;
   state.groups = groups;
   state.star = star;
   state.ampel = ampel;
+  state.rad = rad;
   state.current = groups[currentIdx]?.name ?? groups[0]?.name ?? null;
   saveState();
   renderTabs();
   renderList();
   renderStar();
   renderAmpel();
+  renderRad();
 }
 
 // ---------- Teilen ----------
@@ -850,7 +1206,7 @@ async function start() {
   new ResizeObserver(() => {
     clearTimeout(rt);
     rt = setTimeout(() => {
-      if (!isAmpel()) renderStar();
+      if (!isAmpel() && !isRad()) renderStar();
     }, 60);
   }).observe(el.shape);
   let at;
@@ -859,6 +1215,9 @@ async function start() {
     at = setTimeout(fitAmpel, 60);
   }).observe(el.ampelBoxes);
   document.fonts?.ready.then(fitAmpel);
+  document.fonts?.ready.then(() => {
+    if (isRad() && !radSpinning) drawWheel(radLeft());
+  });
 }
 
 // Adresse von Hand geändert oder neuen Link eingefügt

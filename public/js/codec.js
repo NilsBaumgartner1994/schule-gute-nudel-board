@@ -9,7 +9,8 @@
 //
 // Format (Version 2) – der ganze Stand der Seite, nicht nur die Gruppen:
 //   JSON { g: Gruppen als Klartext (wie oben), c: aktuelle Gruppe,
-//          s: Namen im Stern, a: Ampel-Farben, o: Einstellungen },
+//          s: Namen im Stern, a: Ampel-Farben, r: beim Glücksrad schon gezogene
+//          Namen, o: Einstellungen },
 //   komprimiert wie oben. Präfix "2z" bzw. "2p".
 //   Version-1-Links werden weiterhin gelesen.
 //
@@ -133,7 +134,7 @@ export async function decodeGroups(code) {
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
 /** Ganzer Stand -> String für die URL. Leere Einträge werden weggelassen. */
-export async function encodeState({ groups, current, star, ampel, settings }) {
+export async function encodeState({ groups, current, star, ampel, rad, settings }) {
   const data = { g: groupsToText(groups) };
   if (current) data.c = current;
   const s = {};
@@ -142,18 +143,21 @@ export async function encodeState({ groups, current, star, ampel, settings }) {
   const a = {};
   for (const [g, map] of Object.entries(ampel || {})) if (isObj(map) && Object.keys(map).length) a[g] = map;
   if (Object.keys(a).length) data.a = a;
+  const r = {};
+  for (const [g, names] of Object.entries(rad || {})) if (Array.isArray(names) && names.length) r[g] = names;
+  if (Object.keys(r).length) data.r = r;
   if (settings) data.o = settings;
   return pack('2', JSON.stringify(data));
 }
 
 /**
- * String aus der URL -> { groups, current, star, ampel, settings }.
+ * String aus der URL -> { groups, current, star, ampel, rad, settings }.
  * Bei alten Links (Version 1) sind nur die Gruppen gefüllt.
  * Wirft einen Fehler bei ungültigen Daten.
  */
 export async function decodeState(code) {
   const { version, text } = await unpack(code);
-  if (version === '1') return { groups: textToGroups(text), current: null, star: {}, ampel: {}, settings: {} };
+  if (version === '1') return { groups: textToGroups(text), current: null, star: {}, ampel: {}, rad: {}, settings: {} };
   let data;
   try {
     data = JSON.parse(text);
@@ -175,11 +179,16 @@ export async function decodeState(code) {
       if (names.get(g).has(n) && ['yellow', 'orange', 'red'].includes(color)) ampel[g][n] = color;
     }
   }
+  const rad = {};
+  for (const [g, list] of Object.entries(isObj(data.r) ? data.r : {})) {
+    if (names.has(g) && Array.isArray(list)) rad[g] = [...new Set(list.filter((n) => names.get(g).has(n)))];
+  }
   return {
     groups,
     current: typeof data.c === 'string' && names.has(data.c) ? data.c : null,
     star,
     ampel,
+    rad,
     settings: isObj(data.o) ? data.o : {},
   };
 }

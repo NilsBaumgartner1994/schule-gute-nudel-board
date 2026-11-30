@@ -303,3 +303,44 @@ test('Ampel passt auch im schmalen Fenster ohne Scrollen auf den Bildschirm', as
     await context.close();
   }
 });
+
+test('Glücksrad: gezogenes Kind verschwindet vom Rad, bis alle dran waren', async () => {
+  const { context, page, errors } = await freshPage();
+  page.on('dialog', (d) => d.accept());
+  // Animationen aus, damit das Rad sofort stehen bleibt
+  await page.click('#menuBtn');
+  await page.click('.toggle');
+  await page.click('[data-mode="rad"]');
+  await page.waitForSelector('#rad:not([hidden])');
+  const segs = () => page.$$eval('#wheelSvg .wheel-seg', (n) => n.map((x) => x.dataset.name));
+  assert.equal((await segs()).length, 12);
+
+  await page.click('#spinBtn');
+  const first = await page.textContent('#radWinnerName');
+  assert.ok(first);
+  assert.equal((await segs()).length, 11);
+  assert.ok(!(await segs()).includes(first));
+  assert.equal(await page.textContent('#radCount'), 'Noch 11 Kinder auf dem Rad');
+
+  // bleibt nach dem Neuladen (steht im Link)
+  await page.waitForTimeout(200);
+  await page.reload();
+  await page.waitForSelector('#rad:not([hidden]) .wheel-seg');
+  assert.equal((await segs()).length, 11);
+  assert.deepEqual(await page.$$eval('.rad-chip', (n) => n.map((x) => x.dataset.name)), [first]);
+
+  // alle ziehen
+  for (let i = 0; i < 11; i++) await page.click('#spinBtn');
+  assert.equal((await segs()).length, 0);
+  assert.equal(await page.isDisabled('#spinBtn'), true);
+  const drawn = await page.$$eval('.rad-chip', (n) => n.map((x) => x.dataset.name));
+  assert.equal(new Set(drawn).size, 12);
+
+  // ein Kind zurücklegen, dann alle zurück
+  await page.click(`.rad-chip[data-name="${drawn[0]}"]`);
+  assert.deepEqual(await segs(), [drawn[0]]);
+  await page.click('#radResetBtn');
+  assert.equal((await segs()).length, 12);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

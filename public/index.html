@@ -63,6 +63,48 @@
         </div>
         <div id="ampelBoxes" class="ampel-boxes"></div>
       </section>
+
+      <!-- Glücksrad: Drehen, ein Kind wird gezogen und verschwindet vom Rad -->
+      <section id="rad" class="rad" aria-label="Glücksrad" hidden>
+        <div class="snow" id="snow" aria-hidden="true"></div>
+        <div class="rad-bar">
+          <div class="group-tabs" id="radTabs" role="tablist" aria-label="Gruppen"></div>
+        </div>
+        <div class="rad-main">
+          <div class="rad-stage">
+            <div id="wheelWrap" class="wheel-wrap" title="Rad drehen">
+              <div id="wheelRotor" class="wheel-rotor">
+                <svg id="wheelSvg" class="wheel-svg" viewBox="-108 -108 216 216" aria-hidden="true"></svg>
+              </div>
+              <svg id="wheelFrame" class="wheel-svg wheel-frame" viewBox="-108 -108 216 216" aria-hidden="true"></svg>
+            </div>
+          </div>
+          <div class="rad-panel">
+            <div id="radWinner" class="rad-winner" aria-live="polite">
+              <svg class="tree" viewBox="0 0 60 80" aria-hidden="true">
+                <path d="M30 6 L48 34 H40 L54 56 H44 L58 72 H2 L16 56 H6 L20 34 H12 Z" fill="#2e7d32" stroke="#1b5e20" stroke-width="2" stroke-linejoin="round" />
+                <rect x="25" y="72" width="10" height="7" fill="#8d5524" />
+                <path d="M30 0 l2.4 5 5.4.6-4 3.7 1.1 5.3L30 12l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z" fill="#f6c343" />
+                <circle cx="24" cy="40" r="3" fill="#c62828" /><circle cx="37" cy="47" r="3" fill="#f6c343" />
+                <circle cx="20" cy="62" r="3" fill="#f6c343" /><circle cx="40" cy="64" r="3" fill="#c62828" />
+                <circle cx="30" cy="25" r="2.5" fill="#c62828" />
+              </svg>
+              <div class="rad-winner-text">
+                <span id="radWinnerLabel" class="rad-winner-label">Wer öffnet heute das Türchen?</span>
+                <strong id="radWinnerName" class="rad-winner-name"></strong>
+              </div>
+            </div>
+            <button id="spinBtn" class="btn btn-spin">Drehen</button>
+            <p id="radCount" class="rad-count"></p>
+            <div class="rad-drawn-box">
+              <span class="rad-drawn-title">Schon dran gewesen</span>
+              <div id="radDrawn" class="rad-drawn"></div>
+              <span id="radDrawnHint" class="rad-hint">Name antippen legt das Kind zurück aufs Rad.</span>
+            </div>
+            <button id="radResetBtn" class="btn btn-soft">Alle wieder aufs Rad</button>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Burger-Menü -->
@@ -74,9 +116,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
-      <div class="mode-switch" role="group" aria-label="Ansicht">
+      <div class="mode-switch mode-switch-3" role="group" aria-label="Ansicht">
         <button class="mode-btn" data-mode="star" aria-pressed="true"><span aria-hidden="true">★</span> Stern</button>
         <button class="mode-btn" data-mode="ampel" aria-pressed="false"><span class="mode-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Ampel</button>
+        <button class="mode-btn" data-mode="rad" aria-pressed="false"><span class="mode-wheel" aria-hidden="true"></span> Glücksrad</button>
       </div>
       <button class="menu-item" data-action="edit">Gruppen bearbeiten</button>
       <button class="menu-item" data-action="share">Teilen (Link und QR-Code)</button>

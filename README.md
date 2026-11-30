@@ -20,6 +20,9 @@ Tippt man einen Namen an, fliegt er in den Stern. Nochmal antippen nimmt ihn wie
 - Zweite Ansicht „Ampel“ (im Menü umschalten): Oben ein grüner Kasten mit allen Kindern,
   darunter Gelb, Orange und Rot. Namen antippen, dann den Zielkasten antippen.
   Nochmal auf den Namen tippen bricht ab. „Alle auf Grün“ setzt zurück.
+- Glücksrad (im Menü umschalten): Alle Kinder stehen auf dem Rad. „Drehen“ zieht ein Kind,
+  das danach vom Rad verschwindet, bis alle einmal dran waren (z. B. für den Adventskalender).
+  Gezogene Kinder lassen sich antippen und zurück aufs Rad legen.
 - Menü oben links: Stern oder Ampel wählen, Gruppen bearbeiten, Teilen, Stern leeren, Animationen an oder aus
 
 ## Für Entwickler

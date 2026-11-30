@@ -55,6 +55,7 @@ test('Ganzer Stand (Stern, Ampel, Einstellungen) übersteht Hin- und Rückweg', 
     current: 'Gruppe 2',
     star: { 'Klasse 1a': ['Ben', 'Zoë'], 'Gruppe 2': [] },
     ampel: { 'Klasse 1a': { Anna: 'red', Çelik: 'yellow' } },
+    rad: { 'Gruppe 2': ['Ole'] },
     settings: { mode: 'ampel', shape: 'star', animations: false, sidebarOpen: true },
   };
   const code = await encodeState(state);
@@ -81,4 +82,19 @@ test('Unbekannte Namen und Farben im Link werden ignoriert', async () => {
   assert.equal(s.current, null);
   assert.deepEqual(s.star, { 'Klasse 1a': ['Anna'] });
   assert.deepEqual(s.ampel, { 'Klasse 1a': {} });
+});
+
+test('Glücksrad: schon gezogene Namen stehen im Link', async () => {
+  const { encodeState, decodeState } = await import('../public/js/codec.js');
+  const code = await encodeState({
+    groups: sample,
+    current: 'Klasse 1a',
+    star: {},
+    ampel: {},
+    rad: { 'Klasse 1a': ['Ben', 'Zoë', 'Gibt es nicht', 'Ben'] },
+    settings: { mode: 'rad' },
+  });
+  const state = await decodeState(code);
+  assert.deepEqual(state.rad, { 'Klasse 1a': ['Ben', 'Zoë'] });
+  assert.equal(state.settings.mode, 'rad');
 });
