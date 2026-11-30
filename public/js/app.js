@@ -116,6 +116,7 @@ const el = {
   wheelSvg: $('wheelSvg'),
   wheelFrame: $('wheelFrame'),
   radWinner: $('radWinner'),
+  radDeer: $('radDeer'),
   radWinnerLabel: $('radWinnerLabel'),
   radWinnerName: $('radWinnerName'),
   spinBtn: $('spinBtn'),
@@ -588,15 +589,6 @@ const onCircle = (deg, r) => {
 
 const fmt = (n) => n.toFixed(2);
 
-function starPath(cx, cy, outer, inner) {
-  const pts = [];
-  for (let i = 0; i < 10; i++) {
-    const [x, y] = onCircle(i * 36, i % 2 ? inner : outer);
-    pts.push(`${fmt(cx + x)} ${fmt(cy + y)}`);
-  }
-  return `M${pts.join('L')}Z`;
-}
-
 /** Rahmen, Lichterkette, Zeiger und Stern in der Mitte (drehen sich nicht mit) */
 function drawWheelFrame() {
   const f = el.wheelFrame;
@@ -619,10 +611,33 @@ function drawWheelFrame() {
       class: 'pointer',
     }),
   );
-  // Mitte mit goldenem Stern
-  f.append(svg('circle', { r: 17, fill: '#ffffff', stroke: '#b8860b', 'stroke-width': 3 }));
-  f.append(svg('path', { d: starPath(0, 1, 13, 5.5), fill: '#f6c343', stroke: '#e0a100', 'stroke-width': 1 }));
+  // Mitte mit Rentierkopf
+  f.append(svg('circle', { r: 18, fill: '#ffffff', stroke: '#b8860b', 'stroke-width': 3 }));
+  const deer = svg('g', { transform: 'translate(0 3) scale(0.78)' });
+  deer.innerHTML = REINDEER_SVG;
+  f.append(deer);
 }
+
+/** Eigener, freundlicher Rentierkopf (Mittelpunkt etwa bei 0 0) */
+const REINDEER_SVG = `
+  <g fill="none" stroke="#6d4c41" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-6 -9 C-9 -16 -13 -20 -15 -28" /><path d="M-11 -18 L-19 -20" /><path d="M-13.5 -23 L-10 -30" />
+    <path d="M6 -9 C9 -16 13 -20 15 -28" /><path d="M11 -18 L19 -20" /><path d="M13.5 -23 L10 -30" />
+  </g>
+  <g fill="#2e7d32"><path d="M15 -26 q5 -1 7 3 q-4 1 -7 -3z" /><path d="M15 -26 q2 -5 7 -5 q-1 4 -7 5z" /></g>
+  <circle cx="13.5" cy="-25" r="1.8" fill="#c62828" /><circle cx="16.5" cy="-23.5" r="1.6" fill="#c62828" />
+  <ellipse cx="-14" cy="-4" rx="7" ry="3.4" transform="rotate(-25 -14 -4)" fill="#a1887f" stroke="#6d4c41" stroke-width="1.3" />
+  <ellipse cx="-14" cy="-4" rx="4" ry="1.5" transform="rotate(-25 -14 -4)" fill="#e8c9b9" />
+  <ellipse cx="14" cy="-4" rx="7" ry="3.4" transform="rotate(25 14 -4)" fill="#a1887f" stroke="#6d4c41" stroke-width="1.3" />
+  <ellipse cx="14" cy="-4" rx="4" ry="1.5" transform="rotate(25 14 -4)" fill="#e8c9b9" />
+  <path d="M0 -12 C9 -12 12 -4 11.5 4 C11 13 6 19 0 19 C-6 19 -11 13 -11.5 4 C-12 -4 -9 -12 0 -12Z" fill="#a1887f" stroke="#6d4c41" stroke-width="1.5" />
+  <ellipse cx="0" cy="11" rx="8" ry="6.5" fill="#efdccf" />
+  <circle cx="-4.8" cy="-1.5" r="2.5" fill="#3e2723" /><circle cx="4.8" cy="-1.5" r="2.5" fill="#3e2723" />
+  <circle cx="-4" cy="-2.3" r="0.9" fill="#fff" /><circle cx="5.6" cy="-2.3" r="0.9" fill="#fff" />
+  <circle cx="-8" cy="5" r="2" fill="#f48fb1" opacity="0.6" /><circle cx="8" cy="5" r="2" fill="#f48fb1" opacity="0.6" />
+  <ellipse cx="0" cy="7.5" rx="3.6" ry="2.7" fill="#4e342e" /><ellipse cx="-1" cy="6.6" rx="1.1" ry="0.7" fill="#fff" opacity="0.7" />
+  <path d="M-3 12.5 Q0 15 3 12.5" fill="none" stroke="#6d4c41" stroke-width="1.2" stroke-linecap="round" />`;
+el.radDeer.innerHTML = REINDEER_SVG;
 
 function wheelColor(i, n) {
   if (n > 1 && i === n - 1 && i % 3 === 0) return WHEEL_EXTRA;
