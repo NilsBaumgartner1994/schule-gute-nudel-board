@@ -13,6 +13,8 @@ Tippt man einen Namen an, fliegt er in den Stern. Nochmal antippen nimmt ihn wie
 - Funktioniert offline. Nach dem ersten Aufruf auch ohne Internet, z. B. als App auf dem Home-Bildschirm des iPads
 - Nichts wird auf dem Gerät gespeichert: Alle Daten (Gruppen, Stern, Ampel, Einstellungen) stehen
   nur im Link und der Link ändert sich bei jeder Änderung automatisch mit.
+  Einzige Ausnahme: Das Glücksrad merkt sich auf dem Gerät, wer schon gezogen wurde. So geht es
+  am nächsten Tag weiter, auch wenn man ein altes Lesezeichen öffnet.
 - Teilen per Link oder QR-Code, wahlweise mit Namen (genau der aktuelle Stand) oder ohne Namen
   (leere Seite mit Beispielnamen).
   So lässt sich alles am iPad vorbereiten und am Smartboard öffnen.

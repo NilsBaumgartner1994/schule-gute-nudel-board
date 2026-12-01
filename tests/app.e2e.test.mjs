@@ -315,6 +315,8 @@ test('Glücksrad: gezogenes Kind verschwindet vom Rad, bis alle dran waren', asy
   const segs = () => page.$$eval('#wheelSvg .wheel-seg', (n) => n.map((x) => x.dataset.name));
   assert.equal((await segs()).length, 12);
 
+  await page.waitForTimeout(200);
+  const oldUrl = page.url(); // altes Lesezeichen (vor dem Ziehen)
   await page.click('#spinBtn');
   const first = await page.textContent('#radWinnerName');
   assert.ok(first);
@@ -328,6 +330,13 @@ test('Glücksrad: gezogenes Kind verschwindet vom Rad, bis alle dran waren', asy
   await page.waitForSelector('#rad:not([hidden]) .wheel-seg');
   assert.equal((await segs()).length, 11);
   assert.deepEqual(await page.$$eval('.rad-chip', (n) => n.map((x) => x.dataset.name)), [first]);
+
+  // altes Lesezeichen: das Gerät merkt sich trotzdem, wer schon dran war
+  await page.goto(oldUrl);
+  await page.reload();
+  await page.waitForSelector('#rad:not([hidden]) .wheel-seg');
+  assert.equal((await segs()).length, 11);
+  assert.ok(!(await segs()).includes(first));
 
   // alle ziehen
   for (let i = 0; i < 11; i++) await page.click('#spinBtn');

@@ -35,6 +35,9 @@ Deshalb gilt hier ein bewusst einfacher Ablauf.
 - Auf dem Gerät wird nichts gespeichert (kein localStorage). Der ganze Stand (Gruppen, Stern,
   Ampel, Einstellungen) steht nur im URL-Hash und wird bei jeder Änderung neu geschrieben
   (`history.replaceState`). Alte localStorage-Daten werden beim Start einmal übernommen und gelöscht.
+- Einzige Ausnahme: Das Glücksrad merkt sich zusätzlich im localStorage (`gnb:glueckrad`), wer schon
+  gezogen wurde (Gruppenname -> Namen). Beim Start wird das mit dem Link zusammengeführt, damit es auch
+  mit einem alten Lesezeichen weitergeht. So von der Lehrerin gewünscht.
 - Teilen: Link „mit Namen“ (aktuelle Adresse) oder „ohne Namen“ (Adresse ohne Hash, zeigt Beispiel).
 - Oberfläche schlicht halten, große Schaltflächen, Texte auf Deutsch.
 - Das Link-Format ist versioniert (`1z…` nur Gruppen, `2z…` ganzer Stand). Bei Änderungen am Format eine neue Version einführen

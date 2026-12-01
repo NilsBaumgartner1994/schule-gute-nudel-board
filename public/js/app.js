@@ -9,6 +9,9 @@ import qrcode from '../vendor/qrcode.mjs';
 // Jede Änderung schreibt die Adresse sofort neu.
 
 const OLD_STORE_KEY = 'gnb:v1'; // früher: Speicher auf dem Gerät
+// Ausnahme: Das Glücksrad merkt sich auf dem Gerät, wer schon gezogen wurde,
+// damit es auch mit einem alten Lesezeichen weitergeht (Gruppenname -> Namen).
+const RAD_STORE_KEY = 'gnb:glueckrad';
 
 const EXAMPLE = [
   {
@@ -60,8 +63,45 @@ function takeOldDeviceData() {
   }
 }
 
-/** Änderung merken = Adresse neu schreiben */
+function readDeviceRad() {
+  try {
+    const data = JSON.parse(localStorage.getItem(RAD_STORE_KEY) || '{}');
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Gezogene Kinder der aktuellen Gruppen auf dem Gerät merken (andere Gruppen bleiben erhalten). */
+function saveDeviceRad() {
+  try {
+    const data = readDeviceRad();
+    for (const g of state.groups) {
+      const list = state.rad[g.name] || [];
+      if (list.length) data[g.name] = list;
+      else delete data[g.name];
+    }
+    if (Object.keys(data).length) localStorage.setItem(RAD_STORE_KEY, JSON.stringify(data));
+    else localStorage.removeItem(RAD_STORE_KEY);
+  } catch {
+    // z. B. privater Modus: dann eben nur über den Link
+  }
+}
+
+/** Auf dem Gerät gemerkte gezogene Kinder zum Stand aus dem Link dazunehmen. */
+function mergeDeviceRad() {
+  const data = readDeviceRad();
+  for (const g of state.groups) {
+    const dev = Array.isArray(data[g.name]) ? data[g.name] : [];
+    const list = [...(state.rad[g.name] || [])];
+    for (const n of dev) if (g.kids.includes(n) && !list.includes(n)) list.push(n);
+    if (list.length) state.rad[g.name] = list;
+  }
+}
+
+/** Änderung merken = Adresse neu schreiben (Glücksrad zusätzlich auf dem Gerät) */
 function saveState() {
+  saveDeviceRad();
   updateHash();
 }
 
@@ -1190,6 +1230,7 @@ async function start() {
     if (old?.groups?.length) applyState(old);
     else applyState(defaultState());
   }
+  mergeDeviceRad();
   renderAll();
   updateHash();
   // Nach dem Laden der Schrift neu messen
@@ -1216,6 +1257,7 @@ async function start() {
 window.addEventListener('hashchange', async () => {
   if (readCodeFromHash(location.hash) === lastCode) return;
   if (!(await loadFromHash())) applyState(defaultState());
+  mergeDeviceRad();
   renderAll();
   updateHash();
 });
